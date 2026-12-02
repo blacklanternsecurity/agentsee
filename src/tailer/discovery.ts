@@ -2,14 +2,18 @@ import { readdir, stat, readlink, unlink } from "fs/promises";
 import { join, basename } from "path";
 import { homedir } from "os";
 import { extractLabel } from "./jsonl-parser.js";
+import { resolveTranscriptPath } from "./paths.js";
 
 /**
  * Delete an agent's JSONL transcript from disk.
- * Returns true if a file was deleted.
+ * Returns true if a file was deleted. Refuses any path that is not a
+ * transcript inside an allowed root (see paths.ts).
  */
 export async function purgeAgent(filePath: string): Promise<boolean> {
+  const safePath = await resolveTranscriptPath(filePath);
+  if (!safePath) return false;
   try {
-    await unlink(filePath);
+    await unlink(safePath);
     return true;
   } catch {
     return false;

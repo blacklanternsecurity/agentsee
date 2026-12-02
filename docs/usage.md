@@ -26,6 +26,7 @@ If you restart the server, you need to restart Claude Code too — existing MCP 
 | `AGENTSEE_HOST` | auto | Bind address (auto: `127.0.0.1` without token, `0.0.0.0` with token) |
 | `AGENTSEE_PROJECT_DIR` | all projects | Limit discovery to one project directory |
 | `AGENTSEE_URL` | `http://localhost:4900` | URL the hook scripts use to reach the server |
+| `AGENTSEE_TOKEN` | unset | Token the hook scripts send as a Bearer header. Needed only when agentsee runs on another machine with a token set; calls from the same machine need none |
 
 ```bash
 # Example: different port
