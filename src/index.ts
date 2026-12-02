@@ -11,6 +11,7 @@ import { createMcpRouter } from "./mcp/server.js";
 import { setupWsHandlers } from "./dashboard/ws-events.js";
 import { TailerManager, createHistoryRouter } from "./tailer/manager.js";
 import { loadToken, createAuthMiddleware, isAuthenticated } from "./auth.js";
+import { createRequestGuard, requestAllowed } from "./guard.js";
 
 const PORT = parseInt(process.env.AGENTSEE_PORT ?? "4900", 10);
 const PROJECT_DIR = process.env.AGENTSEE_PROJECT_DIR ?? "";
@@ -23,12 +24,16 @@ const auth = createAuthMiddleware(token);
 const HOST = process.env.AGENTSEE_HOST ?? (token ? "0.0.0.0" : "127.0.0.1");
 
 const app = express();
+// Reject cross-site browser requests and, without a token, non-localhost Host
+// headers (DNS rebinding) before anything else runs. See guard.ts.
+app.use(createRequestGuard(token !== null));
 app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
 
-// Login routes (before auth middleware)
+// Login routes (before auth middleware). Form bodies are parsed for the login
+// form only: hooks send JSON, and a global form parser let any web page post
+// hook events cross-site.
 app.get("/login", auth.loginPage);
-app.post("/login", auth.loginSubmit);
+app.post("/login", express.urlencoded({ extended: false }), auth.loginSubmit);
 
 // Auth middleware (protects everything except /login and /hook/*)
 app.use(auth.protect);
@@ -36,9 +41,10 @@ app.use(auth.protect);
 const server = createServer(app);
 const wss = new WebSocketServer({
   server,
-  verifyClient: token
-    ? ({ req }, cb) => cb(isAuthenticated(req, token))
-    : undefined,
+  // The WebSocket streams transcript contents: same origin checks as HTTP,
+  // plus the token when one is set.
+  verifyClient: ({ req }, cb) =>
+    cb(requestAllowed(req, token !== null) && (!token || isAuthenticated(req, token))),
 });
 
 const store = new AgentStore();

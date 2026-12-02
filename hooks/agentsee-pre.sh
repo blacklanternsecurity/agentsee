@@ -5,9 +5,14 @@
 
 INPUT=$(cat)
 AGENTSEE_URL="${AGENTSEE_URL:-http://localhost:4900}"
+# A remote agentsee (token set) requires the token; local calls do not.
+AUTH=()
+if [ -n "${AGENTSEE_TOKEN:-}" ]; then
+  AUTH=(-H "Authorization: Bearer $AGENTSEE_TOKEN")
+fi
 
 RESPONSE=$(echo "$INPUT" | curl -s -X POST \
-  -H "Content-Type: application/json" \
+  -H "Content-Type: application/json" "${AUTH[@]}" \
   -d @- \
   "$AGENTSEE_URL/hook/pre" 2>/dev/null)
 

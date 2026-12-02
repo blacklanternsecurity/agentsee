@@ -1,6 +1,7 @@
 import { FileTailer, serializeEntry } from "./file-tailer.js";
 import { discoverAgents, purgeAgent } from "./discovery.js";
 import { readHistoryChunk } from "./history.js";
+import { resolveTranscriptPath } from "./paths.js";
 import { AgentStore } from "../state/agent-store.js";
 import { broadcast } from "../dashboard/ws-events.js";
 import { Router, Request, Response } from "express";
@@ -23,12 +24,19 @@ export class TailerManager {
     private projectDir: string
   ) {}
 
-  /** Start a tailer for an agent if we have a transcript path. */
-  async ensureTailer(agentId: string, filePath: string): Promise<FileTailer> {
+  /**
+   * Start a tailer for an agent if we have a transcript path.
+   * Returns null when the path is not a transcript inside an allowed root
+   * (see paths.ts): hook callers choose this path, so it is never trusted.
+   */
+  async ensureTailer(agentId: string, filePath: string): Promise<FileTailer | null> {
     let tailer = this.tailers.get(agentId);
     if (tailer) return tailer;
 
-    tailer = new FileTailer(agentId, filePath);
+    const safePath = await resolveTranscriptPath(filePath);
+    if (!safePath) return null;
+
+    tailer = new FileTailer(agentId, safePath);
     tailer.onComplete = () => {
       if (this.store.setComplete(agentId)) {
         broadcast(this.wss, {
