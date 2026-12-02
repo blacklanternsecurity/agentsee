@@ -3,7 +3,7 @@ import { join } from "path";
 import { createHmac, timingSafeEqual } from "crypto";
 import { Request, Response, NextFunction } from "express";
 import type { IncomingMessage } from "http";
-import { isLoopback } from "./guard.js";
+import { hostIsLocal, isLoopback } from "./guard.js";
 
 const TOKEN_FILE = join(
   process.env.HOME ?? "/root",
@@ -131,9 +131,12 @@ export function createAuthMiddleware(token: string | null) {
       // (the hook scripts and Claude Code's MCP client run locally). With a
       // token set, agentsee listens on every interface, so remote callers must
       // authenticate: the hook scripts send AGENTSEE_TOKEN as a Bearer token.
+      // The Host must also name this machine: a browser page whose hostname
+      // was rebound to 127.0.0.1 connects from loopback too (DNS rebinding).
       if (
         (req.path.startsWith("/hook/") || req.path.startsWith("/mcp")) &&
-        isLoopback(req)
+        isLoopback(req) &&
+        hostIsLocal(req)
       ) {
         next();
         return;

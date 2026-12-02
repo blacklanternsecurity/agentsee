@@ -9,6 +9,11 @@ export function isLoopback(req: IncomingMessage): boolean {
   return a === "127.0.0.1" || a === "::1" || a === "::ffff:127.0.0.1";
 }
 
+/** True when the Host header names this machine (localhost, 127.0.0.1, ::1). */
+export function hostIsLocal(req: IncomingMessage): boolean {
+  return LOCAL_HOSTNAMES.has(hostname(req.headers.host ?? "").toLowerCase());
+}
+
 function hostname(host: string): string {
   // "[::1]:4900" -> "[::1]", "localhost:4900" -> "localhost"
   if (host.startsWith("[")) return host.slice(0, host.indexOf("]") + 1);
@@ -29,7 +34,7 @@ function hostname(host: string): string {
  */
 export function requestAllowed(req: IncomingMessage, tokenSet: boolean): boolean {
   const host = req.headers.host ?? "";
-  if (!tokenSet && !LOCAL_HOSTNAMES.has(hostname(host).toLowerCase())) return false;
+  if (!tokenSet && !hostIsLocal(req)) return false;
   const origin = req.headers.origin;
   if (origin === undefined) return true;
   try {
